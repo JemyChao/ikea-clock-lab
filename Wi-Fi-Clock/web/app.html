@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f5f7">
+<title>IKEA Clock</title>
+<link rel="stylesheet" href="/ui.css">
+<script src="/pixel-font.js" defer></script>
+<script src="/ui.js" defer></script>
+</head>
+<body class="clock-app">
+<aside class="sidebar"><a class="brand" href="#home"><span class="brand-mark" aria-hidden="true">:)</span><span>IKEA Clock<small>你的桌上小夥伴</small></span></a><nav id="navigation" aria-label="主要選單"></nav><div class="sidebar-foot"><span class="connection-dot"></span><span id="sideConnection">連線中</span></div></aside>
+<main class="app-main" id="main">
+<header class="page-head"><div><a class="back" id="back" href="#settings" hidden>‹ 設定</a><p class="eyebrow" id="eyebrow">MY LITTLE CLOCK</p><h1 id="title">時鐘</h1></div><span class="connection-badge" id="connection">連線中</span></header>
+<div id="offline" class="alert" role="alert" hidden>暫時連不上時鐘。<button id="retry">重新連線</button></div>
+<div id="content" aria-busy="true"><div class="loading">正在連接你的時鐘…</div></div>
+</main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<noscript>請開啟瀏覽器 JavaScript 以操作時鐘。</noscript>
+</body></html>

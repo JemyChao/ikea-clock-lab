@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>傳一句話 · IKEA Clock</title><link rel="stylesheet" href="/ui.css"><body class="tools-page">
+<a href="/#home">‹ 時鐘</a><h1>傳一句話</h1>
+<section><textarea id="text" maxlength="256" aria-label="跑馬燈文字">HI HUMAN!!! ♥♥♥</textarea><details><summary>插入符號</summary><div id="symbols" aria-label="插入符號"></div></details>
+<details><summary>字體與方向</summary><label>字體<select id="font"><option value="pixel">像素字 · 繁體中文</option><option value="sans">系統黑體</option><option value="serif">明體</option><option value="mono">等寬</option></select></label>
+<label>字高<select id="height"><option>9</option><option>8</option><option>7</option></select></label>
+<label>字距<select id="spacing"><option>2</option><option selected>1</option><option>3</option><option>0</option></select></label>
+<label>筆畫濃淡<select id="threshold"><option value="100">一般</option><option value="60">較濃</option><option value="150">較細</option></select></label>
+<label>粗體<input id="bold" type="checkbox"></label>
+<label>捲動速度（每格毫秒）<input id="speed" type="range" min="40" max="500" value="90" step="10"></label>
+<label>方向<select id="direction"><option value="left">向左</option><option value="right">向右</option></select></label>
+</details><details><summary>常用短句</summary><p id="phrases"></p></details><p><button id="sample">換一句</button><button id="play">▷ 播放</button><button id="stop">■ 停止</button></p><div id="notice" role="status"></div><details class="help"><summary>使用說明</summary><small>最多 256 個字元、4096 欄。每次送出整張點陣，時鐘自行播放；關閉網頁仍會播放，斷電重啟後回到時鐘。按任何實體按鍵或鬧鐘響起也會結束播放。設定沿用時鐘的方向與亮度。</small></details></section>
+<section><h2>即時預覽</h2><label><input id="freeze" type="checkbox">暫停預覽</label><canvas id="preview" width="420" height="90" aria-label="LED 預覽"></canvas><p id="info"></p><div class="scroll"><canvas id="strip" height="9" aria-label="完整文字點陣"></canvas></div><p id="device"></p><details class="help"><summary>使用說明</summary><p>先直接顯示可見內容，停留 1.2 秒再捲動。末段同樣停留；不滿一頁的文字保持置中。</p></details></section>
+<section><details><summary>自訂字形</summary><h2>編輯字形</h2><p>點一下格子開／關。先載入單字，修改後儲存在這台瀏覽器；下次送出跑馬燈時會使用新版字形。可畫新字，清空瀏覽器資料會移除自訂字。</p><label>單字<input id="editChar" value="A" maxlength="8" style="width:80px"></label><button id="loadGlyph">載入單字</button><button id="clearGlyph">清空畫布</button><button id="saveGlyph">儲存字形</button><button id="resetGlyph">恢復內建字形</button><p><canvas id="editor" width="264" height="216" aria-label="點選編輯九行字形"></canvas></p><p id="glyphNotice"></p><small id="coverage"></small></details></section>
+<script src="/pixel-font.js?v=535"></script><script>
+const $=id=>document.getElementById(id), fonts={sans:'"Microsoft JhengHei","Microsoft YaHei","Noto Sans CJK TC",sans-serif',serif:'"PMingLiU","SimSun","Noto Serif CJK TC",serif',mono:'"Sarasa Mono TC","Microsoft JhengHei",monospace'};
+let columns=[],phase=0,tick=0,error='',samples=0;
+let custom={};try{custom=JSON.parse(localStorage.getItem('ikea-pixel9-overrides')||'{}');}catch(e){}
+function validGlyph(rows){return typeof rows==='string'&&rows.split('/').length===9&&rows.split('/').every(r=>r.length===rows.split('/')[0].length&&r.length>=1&&r.length<=16&&/^[01]+$/.test(r));}
+for(const [ch,rows] of Object.entries(custom))if(!validGlyph(rows))delete custom[ch];
+function glyphFor(ch){ch=ch.replace(/[\ufe0e\ufe0f]/g,'');return custom[ch]||PIXEL9[ch]||(/^[a-z]$/.test(ch)?PIXEL9[ch.toUpperCase()]:null);}
+$('coverage').textContent='內建 '+Object.keys(PIXEL9).length.toLocaleString()+' 個像素字形；自訂字形保存在此瀏覽器。';
+const phrases=['早安，記得喝水','繁體中文像素時鐘','休息一下','晚安 ♥','HI HUMAN!!! ♥♥♥','MEOW~ \"PLAY?\"','YOU + ME = ♥♥♥','*PURR* SO COZY~','PAWS UP!!! ^_^','GOOD NIGHT ♥♥','HEY! \"I LOVE YOU\"','!!! PLAY TIME !!!','~!@#$%^&*','♥♡♥♡♥','YOU GOT THIS!!!','NAP TIME... ZZZ~'];
+for(const phrase of phrases){const b=document.createElement('button');b.textContent=phrase;b.onclick=()=>{$('text').value=phrase;$('font').value='pixel';rasterize();};$('phrases').append(b);}
+for(const symbol of ['♥','♥♥♥','!!!','~','★','°','"',"'",'@','#','$','%','^','&','*','(',')']){let b=document.createElement('button');b.textContent=symbol;b.title='插入 '+symbol;b.onclick=()=>{const e=$('text');if(e.value.length-e.selectionEnd+e.selectionStart+symbol.length>256){$('notice').textContent='最多 256 個字元';return;}e.setRangeText(symbol,e.selectionStart,e.selectionEnd,'end');rasterize();e.focus();};$('symbols').append(b);}
+let editChar='A',editRows=[];
+function paintEditor(){const c=$('editor');c.width=editRows[0].length*24;c.height=216;const ctx=c.getContext('2d');editRows.forEach((r,y)=>r.forEach((v,x)=>{ctx.fillStyle=v?'#ffc66d':'#243247';ctx.fillRect(x*24+1,y*24+1,22,22)}));}
+function loadGlyph(){editChar=Array.from($('editChar').value)[0]||'A';$('editChar').value=editChar;const rows=glyphFor(editChar)||Array(9).fill('00000000000').join('/');editRows=rows.split('/').map(r=>Array.from(r,Number));paintEditor();$('glyphNotice').textContent='正在編輯「'+editChar+'」：'+editRows[0].length+' × 9';}
+$('loadGlyph').onclick=loadGlyph;$('clearGlyph').onclick=()=>{editRows=editRows.map(r=>r.map(()=>0));paintEditor();};
+$('editor').onclick=e=>{const c=$('editor'),r=c.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*c.width/r.width/24),y=Math.floor((e.clientY-r.top)*c.height/r.height/24);if(editRows[y]&&x>=0&&x<editRows[y].length){editRows[y][x]^=1;paintEditor();}};
+$('saveGlyph').onclick=()=>{try{if(!editRows.some(r=>r.some(Boolean)))throw Error('字形不能完全空白');custom[editChar]=editRows.map(r=>r.join('')).join('/');localStorage.setItem('ikea-pixel9-overrides',JSON.stringify(custom));rasterize();$('glyphNotice').textContent='已儲存「'+editChar+'」，重新傳送即可套用。';}catch(e){$('glyphNotice').textContent=e.message;}};
+$('resetGlyph').onclick=()=>{try{delete custom[editChar];localStorage.setItem('ikea-pixel9-overrides',JSON.stringify(custom));loadGlyph();rasterize();}catch(e){$('glyphNotice').textContent=e.message;}};
+
+function rasterize(){
+ columns=[];phase=0;tick=performance.now();error='';
+ try{
+ const str=$('text').value.replace(/[\r\n\t]/g,' '),h=+$('height').value,gap=+$('spacing').value,threshold=+$('threshold').value;
+ const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+ const chars=typeof Intl.Segmenter==='function'?[...new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(str)].map(x=>x.segment):Array.from(str);
+ const pixel=$('font').value==='pixel';for(const id of ['height','threshold','bold'])$(id).disabled=pixel;
+ const missing=pixel?[...new Set(chars.filter(ch=>!glyphFor(ch)))]:[];
+ if(missing.length)throw Error('尚未提供的符號：'+missing.join(' ')+'。可在下方逐點繪字，或改選系統字體。');
+ for(const ch of chars){
+ if(pixel){const rows=glyphFor(ch).split('/');for(let x=0;x<rows[0].length;x++){let bits=0;for(let y=0;y<9;y++)if(rows[y][x]==='1')bits|=1<<y;columns.push(bits);}for(let j=0;j<gap;j++)columns.push(0);if(columns.length>4096)throw Error('文字過長，請縮短內容。');continue;}
+
+ const font=($('bold').checked?'bold ':'')+h+'px '+fonts[$('font').value];ctx.font=font;
+ const m=ctx.measureText(ch),left=Math.max(0,m.actualBoundingBoxLeft||0),right=Math.max(m.width,m.actualBoundingBoxRight||0),asc=Math.ceil(m.actualBoundingBoxAscent||h),desc=Math.ceil(m.actualBoundingBoxDescent||0);
+ canvas.width=Math.max(1,Math.ceil(left+right));canvas.height=Math.max(h,asc+desc);ctx.font=font;ctx.fillStyle='#fff';ctx.textBaseline='alphabetic';ctx.fillText(ch,left,asc);
+ const out=document.createElement('canvas');out.width=canvas.width;out.height=9;const oc=out.getContext('2d',{willReadFrequently:true});const dh=Math.min(h,canvas.height);oc.drawImage(canvas,0,0,canvas.width,canvas.height,0,9-dh,canvas.width,dh);
+ const pixels=oc.getImageData(0,0,out.width,9).data;
+ for(let x=0;x<out.width;x++){let bits=0;for(let y=0;y<9;y++)if(pixels[(y*out.width+x)*4+3]>=threshold)bits|=1<<y;columns.push(bits);}for(let j=0;j<gap;j++)columns.push(0);
+ if(columns.length>4096)throw Error('文字超過 4096 欄，請縮短內容。');
+ }
+ if(!columns.some(Boolean))throw Error('請輸入可以顯示的文字或符號。');
+ }catch(e){error=e.message;columns=[];}
+ $('play').disabled=!!error;$('notice').textContent=error;
+ const strip=$('strip');strip.width=Math.max(1,columns.length);const c=strip.getContext('2d');c.fillStyle='#ffc66d';columns.forEach((bits,x)=>{for(let y=0;y<9;y++)if(bits&(1<<y))c.fillRect(x,y,1,1)});
+ $('info').textContent=columns.length+' 欄 · '+($('font').value==='pixel'?'9 點字型 · 繁體中文':'系統字體縮圖');
+}
+function animate(ms){let speed=Math.max(40,Math.min(500,+$('speed').value||90));const distance=Math.max(0,columns.length-42),age=(ms-tick)%(2400+distance*speed);phase=age<1200?0:Math.min(distance,Math.floor((age-1200)/speed));
+ const ctx=$('preview').getContext('2d');ctx.clearRect(0,0,420,90);for(let x=0;x<42;x++){const src=columns.length<=42?x-Math.floor((42-columns.length)/2):$('freeze').checked?x:($('direction').value==='right'?x+columns.length-42-phase:x+phase);const bits=columns[src]||0;for(let y=0;y<9;y++){ctx.fillStyle=bits&(1<<y)?'#ffc66d':'#243247';ctx.fillRect(x*10+1,y*10+1,8,8);}}requestAnimationFrame(animate);}
+for(const id of ['text','font','height','spacing','threshold','bold','speed','direction'])$(id).addEventListener('input',rasterize);
+$('sample').onclick=()=>{const texts=['早安，記得喝水','繁體中文像素時鐘','HI HUMAN!!! ♥♥♥','MEOW - NAP TIME','STAY COZY - YOU GOT THIS!','IKEA 0123456789 ♥ ★'];$('text').value=texts[++samples%texts.length];rasterize();};
+async function send(data){const r=await fetch('/marquee',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});if(!r.ok)throw Error(await r.text());return r.json();}
+$('play').onclick=async()=>{try{rasterize();if(error)throw Error(error);const interval=+$('speed').value;if(!Number.isInteger(interval)||interval<40||interval>500)throw Error('速度請填 40–500 毫秒。');await send({enabled:true,columns:columns.map(v=>v.toString(16).padStart(4,'0')).join(''),interval,reverse:$('direction').value==='right'});$('notice').textContent='已傳送：先顯示內容 1.2 秒，再捲動；末段停留後重播。短文字保持顯示。';}catch(e){$('notice').textContent=e.message;}};
+$('stop').onclick=async()=>{try{await send({enabled:false});$('notice').textContent='已停止，返回原本時鐘模式。';}catch(e){$('notice').textContent=e.message;}};
+async function status(){try{const r=await fetch('/status');if(!r.ok)throw Error();const d=await r.json(),m=d.marquee;$('device').textContent=m?(m.active?'裝置播放中：'+m.width+' 欄，已完成 '+m.loops+' 輪':'裝置目前未播放跑馬燈'):'請確認韌體已更新';}catch(e){$('device').textContent='暫時連不到時鐘；本機預覽仍可使用。';}}
+loadGlyph();rasterize();requestAnimationFrame(animate);status();setInterval(status,2000);
+</script><p class="hint"><a href="/font-license">字型來源與授權</a></p></body></html>
