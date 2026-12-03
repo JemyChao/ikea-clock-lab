@@ -185,7 +185,7 @@ bool draw(IkeaMatrix::Frame &f,uint32_t ms){
   if(edit==9){alarmIcon(f);English::text(f,editEnabled?"ON":"OFF",16);return true;}
   if(edit>=5){char text[12];if(edit==5)snprintf(text,sizeof(text),"%dH",edit12?12:24);else if(edit==6)snprintf(text,sizeof(text),"Y %04d",editYear);else if(edit==7)snprintf(text,sizeof(text),"M %02d",editMonth);else snprintf(text,sizeof(text),"D %02d",editDay);English::centre(f,text);return true;}
   if(peeking||edit==3||edit==4){alarmView(f,peeking?alarms[selected].hour:editHour,peeking?alarms[selected].minute:editMinute,ms,!peeking);return true;}
-  tm n={};n.tm_hour=peeking?alarms[selected].hour:editHour;n.tm_min=peeking?alarms[selected].minute:editMinute;renderClock(f,n,ms,false);if(edit&&ms-lastAction>600&&(ms/550)%2==0){int x=(edit==1||edit==3)?0:17;for(int y=0;y<9;y++)for(int i=x;i<x+11;i++)f.drawPixel(i,y,false);}if(config.showAmPm)f.setIndicator(static_cast<IkeaMatrix::Indicator>(n.tm_hour<12?config.amIndicator:config.pmIndicator));return true;}
+  tm n={};n.tm_hour=peeking?alarms[selected].hour:editHour;n.tm_min=peeking?alarms[selected].minute:editMinute;renderClock(f,n,ms,false);if(edit&&ms-lastAction>600&&(ms/550)%2==0){int x=(edit==1||edit==3)?0:15;for(int y=0;y<9;y++)for(int i=x;i<x+11;i++)f.drawPixel(i,y,false);}if(config.showAmPm)f.setIndicator(static_cast<IkeaMatrix::Indicator>(n.tm_hour<12?config.amIndicator:config.pmIndicator));return true;}
 
  if(ledTest>=0){tinyText(f,ledTest==2?"AL1":ledTest==1?"ZZ":"AL2",14,2);return true;}
  if(message[0]&&ms-messageAt<1300){if(peeking&&(!strcmp(message,"ON")||!strcmp(message,"OFF"))){alarmIcon(f);English::text(f,message,16);}else English::label(f,message);return true;}return false;

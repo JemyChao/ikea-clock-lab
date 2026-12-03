@@ -73,17 +73,21 @@ int automaticMode(uint32_t ms){
  }return autoMode;
 }
 
-void renderClock(IkeaMatrix::Frame &f,const tm &now,uint32_t ms,bool secondsVisible) {
+void renderClock(IkeaMatrix::Frame &f,const tm &now,uint32_t ms,bool secondsVisible,bool weekdayVisible=false) {
   int hour=config.hour12?(now.tm_hour%12?now.tm_hour%12:12):now.tm_hour;
   int digits[4]={hour/10,hour%10,now.tm_min/10,now.tm_min%10};
-  const int positions[4]={0,6,17,23};
+  const int positions[4]={0,6,15,21};
   // Update normal time in place without vertical scrolling or blinking.
   for(int i=0;i<4;++i)if(i||digits[0])glyph(f,BIG_DIGITS[digits[i]],5,9,positions[i],0);
   // Stable colon; seconds align with the bottom of the large digits.
-  for(int y: {2,3,6,7}){f.drawPixel(13,y);f.drawPixel(14,y);}
+  for(int y: {2,3,6,7}){f.drawPixel(12,y);f.drawPixel(13,y);}
+  // Weekday sits at the far right (x35-41); seconds move left to x27-33 to make room.
+  // The row is exactly full: 26 (time) + 1 + 7 (seconds) + 1 + 7 (weekday) = 42.
+  if(weekdayVisible)glyph(f,CJK_WEEKDAY[now.tm_wday%7],7,7,35,1);
   if(secondsVisible){
-  glyph(f,TINY_DIGITS[now.tm_sec/10],3,5,34,4);
-  glyph(f,TINY_DIGITS[now.tm_sec%10],3,5,38,4);
+  const int sx=weekdayVisible?27:34;
+  glyph(f,TINY_DIGITS[now.tm_sec/10],3,5,sx,4);
+  glyph(f,TINY_DIGITS[now.tm_sec%10],3,5,sx+4,4);
   }
 
 }
@@ -183,7 +187,7 @@ void handleCommand(String command) {
   if(command.startsWith("DRAW ")){int slot=command.substring(5).toInt();if(slot<0||slot>=4||Offline::ringing||Offline::edit||Offline::menuOpen||Offline::sleeping)return;cancelSpecial();Marquee::stop();if(diagnostic.enabled)endDiagnostic();if(!playUntil)playRestore=forcedMode;forcedMode=50+slot;playUntil=millis()+max(uint32_t(6000),CustomArt::duration(slot));return;}
   if(command.startsWith("CUE ")){if(!Offline::ringing)HardwareTest::feedback(command.substring(4).toInt());return;}
   if(command.startsWith("PHRASE ")){startPhrase(command.substring(7).toInt());return;}
-  if(command.startsWith("HOURLY ")){startHourly(command.substring(7).toInt());return;}
+  if(command.startsWith("HOURLY ")){int v=command.substring(7).toInt();startHourly(v<0?-1:PetArt::COUNT+v);return;}
   if(command.startsWith("SOUND ")){if(!Offline::ringing)HardwareTest::start(command.substring(6).toInt());return;}
   if(command=="AUTO"||command=="CLOCK"||command=="DATE"||command=="WEATHER"||command=="STATUS_TEXT"||command.startsWith("PLAY ")||command.startsWith("TEST"))cancelSpecial();
 
@@ -267,10 +271,10 @@ void renderScene(IkeaMatrix::Frame &frame,int mode,uint32_t age,const tm &now,ui
   if(mode>=2&&mode<40&&mode!=12&&mode!=14&&mode!=15)age=uint32_t(uint64_t(age)*config.speed/100);
   switch(mode){
     case 60:HiddenVideo::render(frame,age);break;
-    case 0:renderClock(frame,now,ms,config.showSeconds);break;
+    case 0:renderClock(frame,now,ms,config.showSeconds,config.showWeekday&&timeReady);break;
     case 1:renderDate(frame,now,age);break;
     case 12:weatherFrame(frame,age);break;
-    case 40:case 41:case 42:case 43:case 44:case 45:case 46:case 47:case 48:case 49:hourlyFrame(frame,mode-40,ms-hourlyStarted);break;
+    case 40:case 41:case 42:case 43:case 44:case 45:case 46:case 47:case 48:case 49:hourlyFrame(frame,mode-40,hourlyUntil?ms-hourlyStarted:age,hourlyUntil?hourlyLength:6000,hourlyUntil!=0);break;
     case 14:PhraseStore::draw(frame,currentPhrase,age>TRANSITION_MS?age-TRANSITION_MS:0,PetSettings::get().textStep);break;
     case 15:{const char *days[]={"SUN","MON","TUE","WED","THU","FRI","SAT"};tinyText(frame,days[now.tm_wday],15,2);break;}
     default:if(PetArt::index(mode)>=0)PetArt::render(frame,mode,age);else startupFrame(frame,age);break;
@@ -322,7 +326,7 @@ void loop() {
   }
   if(MiniGames::returning.active){
     if(Offline::priority(ms)){MiniGames::returning.active=false;}
-    else{if(ms-lastFrame>=40){lastFrame=ms;IkeaMatrix::Frame clock,f;time_t epoch=time(nullptr);tm n={};localtime_r(&epoch,&n);renderClock(clock,n,ms,config.showSeconds);MiniGames::returning.draw(f,clock,ms);Offline::indicators(f);if(timeReady&&config.showAmPm)f.setIndicator(static_cast<IkeaMatrix::Indicator>(n.tm_hour<12?config.amIndicator:config.pmIndicator));Display::brightness=Offline::nightNow(config)?config.nightBrightness:config.brightness;Display::show(f);activeMode=0;sceneStart=ms;transitioning=false;++frameCount;}publishStatus(ms);delay(1);return;}
+    else{if(ms-lastFrame>=40){lastFrame=ms;IkeaMatrix::Frame clock,f;time_t epoch=time(nullptr);tm n={};localtime_r(&epoch,&n);renderClock(clock,n,ms,config.showSeconds,config.showWeekday&&timeReady);MiniGames::returning.draw(f,clock,ms);Offline::indicators(f);if(timeReady&&config.showAmPm)f.setIndicator(static_cast<IkeaMatrix::Indicator>(n.tm_hour<12?config.amIndicator:config.pmIndicator));Display::brightness=Offline::nightNow(config)?config.nightBrightness:config.brightness;Display::show(f);activeMode=0;sceneStart=ms;transitioning=false;++frameCount;}publishStatus(ms);delay(1);return;}
   }
   if(!Offline::configuring())pollShows(ms);
   if(playUntil&&int32_t(ms-playUntil)>=0){playUntil=0;forcedMode=playRestore;resetAuto(ms);}

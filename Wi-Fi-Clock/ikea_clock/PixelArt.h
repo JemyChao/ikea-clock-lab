@@ -17,7 +17,8 @@ const uint8_t BIG_DIGITS[10][9]={
  {14,17,17,17,15,1,1,2,12}
 };
 const uint8_t TINY_DIGITS[10][5]={
- {7,5,5,5,7},{2,6,2,2,7},{7,1,7,4,7},{7,1,7,1,7},{5,5,7,1,1},
+ {7,5,5,5,7},{1,1,1,1,1}, // 1 = segments b+c only, matching the seven-segment shape of the other nine.
+ {7,1,7,4,7},{7,1,7,1,7},{5,5,7,1,1},
  {7,4,7,1,7},{7,4,7,5,7},{7,1,1,1,1},{7,5,7,5,7},{7,5,7,1,7}
 };
 // 3x5 A-Z font for weekday and date abbreviations.
@@ -27,6 +28,18 @@ const uint8_t LETTERS[26][5]={
  {5,5,6,5,5},{4,4,4,4,7},{5,7,7,5,5},{5,7,7,7,5},{2,5,5,5,2},
  {6,5,6,4,4},{2,5,5,7,3},{6,5,6,5,5},{3,4,2,1,6},{7,2,2,2,2},
  {5,5,5,5,7},{5,5,5,5,2},{5,5,7,7,5},{5,5,2,5,5},{5,5,2,2,2},{7,1,2,4,7}
+};
+// 7x7 weekday characters indexed by tm_wday: 日一二三四五六.
+// Five columns cannot hold 四: its frame eats two, leaving three for the two
+// inner strokes that need five. Seven is the narrowest width that renders it.
+const uint8_t CJK_WEEKDAY[7][7]={
+ {62,34,34,62,34,34,62},     // 日 Sun — narrow character, centred in the cell
+ {0,0,0,127,0,0,0},          // 一 Mon
+ {0,62,0,0,0,127,0},         // 二 Tue
+ {62,0,0,28,0,0,127},        // 三 Wed — strokes graduate short/shorter/long
+ {127,85,85,85,87,65,127},   // 四 Thu — frame, two inner strokes, 乚 hooks right
+ {62,16,16,62,18,18,127},    // 五 Fri
+ {8,127,0,20,20,34,65}       // 六 Sat
 };
 
 void glyph(IkeaMatrix::Frame &f,const uint8_t *rows,int width,int height,int x,int y) {
